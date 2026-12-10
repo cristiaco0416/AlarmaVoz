@@ -1,0 +1,33 @@
+name: Compilar APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir proyecto
+        run: for f in *.zip; do unzip -o "$f" -d proyecto; done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar
+        run: |
+          cd "$(dirname "$(find proyecto -name settings.gradle | head -1)")"
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/AlarmaVoz.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlarmaVoz-APK
+          path: AlarmaVoz.apk
+      - name: Publicar APK en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" AlarmaVoz.apk --repo "$GITHUB_REPOSITORY" --title "Alarma de Voz v${{ github.run_number }}" --notes "Descarga AlarmaVoz.apk e instalalo en tu celular."
